@@ -1,4 +1,6 @@
 from flask import Flask, render_template, request, jsonify
+import os
+import json
 import gspread
 from oauth2client.service_account import ServiceAccountCredentials
 from datetime import datetime
@@ -10,13 +12,16 @@ scope = [
     "https://spreadsheets.google.com/feeds",
     "https://www.googleapis.com/auth/drive"
 ]
-# 👇 Use raw string (r"") to avoid issues with backslashes
-creds = ServiceAccountCredentials.from_json_keyfile_name(
-    "credentials.json",
-    scope
-)
+
+# Load credentials from environment variable (safe for Render)
+creds_json = os.environ.get("GOOGLE_CREDENTIALS")
+if not creds_json:
+    raise RuntimeError("Missing GOOGLE_CREDENTIALS environment variable")
+
+creds_dict = json.loads(creds_json)
+creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
 client = gspread.authorize(creds)
-sheet = client.open("Exam Tracker").sheet1  # Change sheet name if needed
+sheet = client.open("Exam Tracker").sheet1  # adjust sheet name if needed
 
 
 # ---------- Home Route ----------
@@ -24,22 +29,32 @@ sheet = client.open("Exam Tracker").sheet1  # Change sheet name if needed
 def home():
     data = sheet.get_all_records()
 
-    # Add row numbers (so we can update correct row)
-    for i, row in enumerate(data, start=2):  # +2 because first row = headers
+    # Filter out rows where date is passed AND status starts with 'Done'
+    filtered_data = []
+    today = datetime.now().date()
+    for i, row in enumerate(data, start=2):
         row['RowNumber'] = i
+        # Example: assuming you have a "Date" and "Status" column
+        try:
+            row_date = datetime.strptime(row.get('Date', ''), '%Y-%m-%d').date()
+        except Exception:
+            row_date = None
 
-    # Get unique editor names
-    editors = sorted(set(row['Editor'] for row in data if row['Editor']))
+        if not (row_date and row_date < today and str(row.get('Status', '')).startswith('Done')):
+            filtered_data.append(row)
+
+    # Get unique editors
+    editors = sorted(set(row['Editor'] for row in filtered_data if row['Editor']))
 
     # Create dict of editor → exams
     exams_by_editor = {}
     for editor in editors:
-        exams = sorted(set(r['Exam'] for r in data if r['Editor'] == editor))
+        exams = sorted(set(r['Exam'] for r in filtered_data if r['Editor'] == editor))
         exams_by_editor[editor] = exams
 
     return render_template(
         'index.html',
-        data=data,
+        data=filtered_data,
         editors=editors,
         exams_by_editor=exams_by_editor
     )
@@ -61,9 +76,7 @@ def update_status():
         return jsonify(success=False, error=str(e))
 
 
-import os
-
+# ---------- Run ----------
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
-
