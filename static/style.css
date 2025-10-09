@@ -1,0 +1,138 @@
+/* ---------- Global Layout ---------- */
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background-color: #f7f9fc;
+  margin: 30px;
+  color: #333;
+}
+
+h2 {
+  text-align: center;
+  color: #2c3e50;
+}
+
+/* ---------- Controls ---------- */
+.controls {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+label {
+  font-weight: bold;
+  margin-right: 8px;
+}
+
+select {
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fff;
+  margin-right: 10px;
+}
+
+/* ---------- Exam Tabs ---------- */
+#examTabs {
+  margin: 20px 0;
+  text-align: center;
+}
+
+#examTabs button {
+  background-color: #e3f2fd;
+  border: 1px solid #90caf9;
+  color: #1565c0;
+  padding: 8px 15px;
+  margin: 5px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#examTabs button:hover {
+  background-color: #bbdefb;
+  transform: translateY(-2px);
+}
+
+#examTabs button.active {
+  background-color: #1976d2;
+  color: white;
+}
+
+/* ---------- Table ---------- */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 15px;
+  background-color: white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+th, td {
+  border: 1px solid #eee;
+  padding: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+
+th {
+  background-color: #f0f4f7;
+  color: #2c3e50;
+}
+
+/* ---------- Row Colors ---------- */
+.done {
+  background-color: #c8e6c9;
+}
+
+.upcoming {
+  background-color: #fff9c4;
+}
+
+.due {
+  background-color: #ffcdd2;
+}
+
+/* ---------- Done Button ---------- */
+button.doneBtn {
+  background-color: #43a047;
+  color: white;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button.doneBtn:hover {
+  background-color: #388e3c;
+}
+
+button.doneBtn:disabled {
+  background-color: #a5d6a7;
+  cursor: not-allowed;
+}
+
+/* ---------- Legend ---------- */
+.legend {
+  background: #fff;
+  padding: 10px;
+  border-radius: 6px;
+  display: inline-block;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  margin-top: 10px;
+}
+
+.legend span {
+  display: inline-block;
+  margin: 0 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
+/* ---------- Data Section ---------- */
+#dataContainer {
+  margin-top: 20px;
+  text-align: center;
+}

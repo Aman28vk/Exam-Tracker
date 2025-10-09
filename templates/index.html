@@ -1,35 +1,31 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Exam Tracker</title>
-  <style>
-    body { font-family: Arial; margin: 20px; }
-    select, button { margin: 10px; padding: 5px; }
-    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
-    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-    .done { background-color: #c8e6c9; }          /* Green for done */
-    .upcoming { background-color: #fff9c4; }      /* Yellow for next 5 days */
-    .due { background-color: #ffcdd2; }           /* Red for past due */
-  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <h2>Exam Tracker</h2>
+  <h2>📘 Exam Tracker</h2>
 
-  <label for="editorSelect">Select Editor:</label>
-  <select id="editorSelect" onchange="filterEditor()">
-    <option value="">--Select--</option>
-    {% for e in editors %}
-      <option value="{{ e }}">{{ e }}</option>
-    {% endfor %}
-  </select>
+  <div class="controls">
+    <label for="editorSelect"><strong>Select Editor:</strong></label>
+    <select id="editorSelect" onchange="filterEditor()">
+      <option value="">-- Select --</option>
+      {% for e in editors %}
+        <option value="{{ e }}">{{ e }}</option>
+      {% endfor %}
+    </select>
+  </div>
 
   <div id="examTabs"></div>
 
-  <div style="margin-top:10px;">
+  <div class="legend">
     <strong>Legend:</strong> 
-    <span style="background-color:#fff9c4;padding:3px;">Upcoming (within 5 days)</span>
-    <span style="background-color:#ffcdd2;padding:3px;">Missed Due Date</span>
-    <span style="background-color:#c8e6c9;padding:3px;">Done</span>
+    <span style="background-color:#fff9c4;">Upcoming (≤5 days)</span>
+    <span style="background-color:#ffcdd2;">Missed Due</span>
+    <span style="background-color:#c8e6c9;">Done</span>
   </div>
 
   <div id="dataContainer"></div>
@@ -38,108 +34,112 @@
     const data = {{ data|tojson }};
     const examsByEditor = {{ exams_by_editor|tojson }};
 
-    // ---------------- Helper: calculate due status ----------------
-    function getDueStatus(dateString) {
-      const today = new Date();
-      const processDate = new Date(dateString);
+    // Filter data by selected editor
+    function filterEditor() {
+      const editor = document.getElementById("editorSelect").value;
+      const examTabs = document.getElementById("examTabs");
+      const dataContainer = document.getElementById("dataContainer");
 
-      if (isNaN(processDate)) return { label: '', class: '' };
+      examTabs.innerHTML = "";
+      dataContainer.innerHTML = "";
 
-      const diffTime = processDate - today;
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); // ms → days
+      if (!editor) return;
 
-      if (diffDays < 0) {
-        return { label: `Missed due date (${Math.abs(diffDays)} day${Math.abs(diffDays) > 1 ? 's' : ''} ago)`, class: 'due' };
-      } else if (diffDays === 0) {
-        return { label: 'Due today', class: 'upcoming' };
-      } else if (diffDays === 1) {
-        return { label: 'Due tomorrow', class: 'upcoming' };
-      } else if (diffDays <= 5) {
-        return { label: `Due in ${diffDays} days`, class: 'upcoming' };
-      } else {
-        return { label: '', class: '' };  // Ignore if more than 5 days
+      const exams = examsByEditor[editor] || [];
+      let hasAnyProcess = false;
+
+      exams.forEach(exam => {
+        const hasRows = data.some(
+          d => d.Editor === editor && d.Exam === exam
+        );
+        if (hasRows) {
+          hasAnyProcess = true;
+          const btn = document.createElement("button");
+          btn.textContent = exam;
+          btn.onclick = (event) => showExam(editor, exam, event);
+          examTabs.appendChild(btn);
+        }
+      });
+
+      if (!hasAnyProcess) {
+        dataContainer.innerHTML = "<p>No pending work for this editor 🎉</p>";
       }
     }
 
-    // ---------------- Filter editor ----------------
-    function filterEditor() {
-      const editor = document.getElementById('editorSelect').value;
-      const exams = examsByEditor[editor] || [];
+    // Show table for the selected exam
+    function showExam(editor, exam, event) {
+      const filtered = data.filter(d => d.Editor === editor && d.Exam === exam);
+      const dataContainer = document.getElementById("dataContainer");
 
-      const tabs = exams.map(exam => 
-        `<button onclick="showExam('${editor}','${exam}')">${exam}</button>`
-      ).join(' ');
-      document.getElementById('examTabs').innerHTML = tabs;
-      document.getElementById('dataContainer').innerHTML = '';
-    }
+      // Highlight active tab
+      document.querySelectorAll('#examTabs button').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
 
-    // ---------------- Show exam table ----------------
-    function showExam(editor, exam) {
-      const filtered = data.filter(r => r.Editor === editor && r.Exam === exam);
-      const today = new Date();
-
-      // ✅ Keep only upcoming (≤5 days) OR past-due (but not done)
-      const filteredDue = filtered.filter(row => {
-        const processDate = new Date(row.Date);
-        if (isNaN(processDate)) return false; // skip invalid dates
-
-        const diffDays = Math.ceil((processDate - today) / (1000 * 60 * 60 * 24));
-        const status = row.Status ? row.Status.toLowerCase() : "";
-
-        // ❌ Exclude rows where the date is past and already done
-        if (diffDays < 0 && status.includes("done")) {
-          return false;
-        }
-
-        // ✅ Include upcoming or past-due (if not done)
-        return diffDays <= 5 || diffDays < 0;
-      });
-
-      if (!filteredDue.length) {
-        document.getElementById('dataContainer').innerHTML = '<p>No urgent or upcoming processes.</p>';
+      if (filtered.length === 0) {
+        dataContainer.innerHTML = "<p>No records found.</p>";
         return;
       }
 
-      // Sort by most urgent first
-      filteredDue.sort((a,b) => new Date(a.Date) - new Date(b.Date));
+      let table = `<table>
+        <thead>
+          <tr>
+            <th>Exam</th>
+            <th>Editor</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>`;
 
-      let html = '<table><tr><th>Process</th><th>Date</th><th>Due Status</th><th>Status</th></tr>';
-      filteredDue.forEach(row => {
-        const status = row.Status || '';
-        const doneClass = status.includes('Done') ? 'done' : '';
+      const today = new Date();
 
-        // Calculate due label and color
-        const due = getDueStatus(row.Date);
+      filtered.forEach(row => {
+        let rowClass = "";
+        let rowDate = row.Date ? new Date(row.Date) : null;
+        let diffDays = rowDate ? Math.ceil((rowDate - today) / (1000 * 60 * 60 * 24)) : null;
 
-        html += `<tr class="${doneClass || due.class}">
-          <td>${row.Process}</td>
-          <td>${row.Date}</td>
-          <td>${due.label}</td>
-          <td>
-            <button onclick="markDone('${row.RowNumber}','${editor}',this)" ${doneClass ? 'disabled' : ''}>Done</button>
-          </td>
-        </tr>`;
+        if (row.Status.startsWith("Done")) {
+          rowClass = "done";
+        } else if (diffDays !== null && diffDays <= 5 && diffDays >= 0) {
+          rowClass = "upcoming";
+        } else if (rowDate && rowDate < today) {
+          rowClass = "due";
+        }
+
+        const disabled = row.Status.startsWith("Done") ? "disabled" : "";
+        table += `
+          <tr class="${rowClass}">
+            <td>${row.Exam || ""}</td>
+            <td>${row.Editor || ""}</td>
+            <td>${row.Date || ""}</td>
+            <td>${row.Status || ""}</td>
+            <td><button class="doneBtn" ${disabled} onclick="markDone(${row.RowNumber}, '${row.Editor}', this)">Mark Done</button></td>
+          </tr>`;
       });
-      html += '</table>';
-      document.getElementById('dataContainer').innerHTML = html;
+
+      table += "</tbody></table>";
+      dataContainer.innerHTML = table;
     }
 
-    // ---------------- Mark process as Done ----------------
+    // Update status in Google Sheet
     async function markDone(rowNumber, editor, btn) {
-      const res = await fetch('/update_status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      const response = await fetch("/update_status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ row_number: rowNumber, editor })
       });
 
-      const result = await res.json();
+      const result = await response.json();
       if (result.success) {
-        btn.parentElement.parentElement.classList.remove('upcoming', 'due');
-        btn.parentElement.parentElement.classList.add('done');
-        btn.disabled = true;
-        btn.parentElement.previousElementSibling.textContent = 'Marked as Done';
+        btn.textContent = "Done ✔";
+        btn.closest("tr").classList.add("done");
       } else {
-        alert("Error: " + result.error);
+        btn.textContent = "Error ❌";
+        alert("Failed: " + result.error);
       }
     }
   </script>
