@@ -34,7 +34,24 @@
     const data = {{ data|tojson }};
     const examsByEditor = {{ exams_by_editor|tojson }};
 
-    // Filter data by selected editor
+    // ----------------- Helper: Check if row should be shown -----------------
+    function isRelevantRow(row) {
+      const today = new Date();
+      const rowDate = row.Date ? new Date(row.Date) : null;
+      const status = row.Status ? row.Status.toLowerCase() : "";
+
+      if (!rowDate) return false; // skip invalid dates
+
+      const diffDays = Math.ceil((rowDate - today) / (1000*60*60*24));
+
+      // Show past due but not done OR upcoming within 5 days
+      if ((diffDays < 0 && !status.includes("done")) || (diffDays >= 0 && diffDays <= 5)) {
+        return true;
+      }
+      return false;
+    }
+
+    // ----------------- Filter editor and show relevant exam tabs -----------------
     function filterEditor() {
       const editor = document.getElementById("editorSelect").value;
       const examTabs = document.getElementById("examTabs");
@@ -50,7 +67,7 @@
 
       exams.forEach(exam => {
         const hasRows = data.some(
-          d => d.Editor === editor && d.Exam === exam
+          d => d.Editor === editor && d.Exam === exam && isRelevantRow(d)
         );
         if (hasRows) {
           hasAnyProcess = true;
@@ -62,16 +79,15 @@
       });
 
       if (!hasAnyProcess) {
-        dataContainer.innerHTML = "<p>No pending work for this editor 🎉</p>";
+        dataContainer.innerHTML = "<p>No pending or upcoming processes 🎉</p>";
       }
     }
 
-    // Show table for the selected exam
+    // ----------------- Show exam table -----------------
     function showExam(editor, exam, event) {
-      const filtered = data.filter(d => d.Editor === editor && d.Exam === exam);
+      const filtered = data.filter(d => d.Editor === editor && d.Exam === exam && isRelevantRow(d));
       const dataContainer = document.getElementById("dataContainer");
 
-      // Highlight active tab
       document.querySelectorAll('#examTabs button').forEach(b => b.classList.remove('active'));
       event.target.classList.add('active');
 
@@ -96,14 +112,14 @@
 
       filtered.forEach(row => {
         let rowClass = "";
-        let rowDate = row.Date ? new Date(row.Date) : null;
-        let diffDays = rowDate ? Math.ceil((rowDate - today) / (1000 * 60 * 60 * 24)) : null;
+        const rowDate = row.Date ? new Date(row.Date) : null;
+        const diffDays = rowDate ? Math.ceil((rowDate - today)/(1000*60*60*24)) : null;
 
         if (row.Status.startsWith("Done")) {
           rowClass = "done";
-        } else if (diffDays !== null && diffDays <= 5 && diffDays >= 0) {
+        } else if (diffDays >= 0 && diffDays <= 5) {
           rowClass = "upcoming";
-        } else if (rowDate && rowDate < today) {
+        } else if (diffDays < 0) {
           rowClass = "due";
         }
 
@@ -122,7 +138,7 @@
       dataContainer.innerHTML = table;
     }
 
-    // Update status in Google Sheet
+    // ----------------- Update status in Google Sheet -----------------
     async function markDone(rowNumber, editor, btn) {
       btn.disabled = true;
       btn.textContent = "Saving...";
