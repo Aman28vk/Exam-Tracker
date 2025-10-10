@@ -101,6 +101,7 @@
           <tr>
             <th>Exam</th>
             <th>Editor</th>
+            <th>Process</th>
             <th>Date</th>
             <th>Status</th>
             <th>Action</th>
@@ -128,6 +129,7 @@
           <tr class="${rowClass}">
             <td>${row.Exam || ""}</td>
             <td>${row.Editor || ""}</td>
+            <td>${row.Process || ""}</td>            
             <td>${row.Date || ""}</td>
             <td>${row.Status || ""}</td>
             <td><button class="doneBtn" ${disabled} onclick="markDone(${row.RowNumber}, '${row.Editor}', this)">Mark Done</button></td>
